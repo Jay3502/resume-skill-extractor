@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume Skill Extractor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6fb; color: #1f2937; }
+  header { background: #1e3a8a; color: #fff; padding: 16px 24px; }
+  header h1 { margin: 0; font-size: 20px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px; max-width: 1200px; margin: auto; }
+  .card { background: #fff; border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 15px; margin: 0 0 10px; color: #374151; }
+  #drop { border: 2px dashed #93c5fd; border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; color: #475569; }
+  #drop.over { background: #eff6ff; }
+  input[type=text] { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; margin-bottom: 8px; }
+  .tag { display: inline-block; padding: 3px 9px; margin: 3px 3px 0 0; border-radius: 12px; background: #e0e7ff; color: #3730a3; font-size: 12px; cursor: pointer; border: 1px solid transparent; }
+  .tag.active { background: #3730a3; color: #fff; }
+  .item { padding: 10px; border-radius: 6px; cursor: pointer; border: 1px solid #e5e7eb; margin-top: 8px; }
+  .item:hover, .item.sel { border-color: #3b82f6; background: #f8fbff; }
+  .item small { color: #6b7280; }
+  .muted { color: #6b7280; font-size: 13px; }
+  .error { color: #b91c1c; font-size: 13px; }
+  dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 0 0 16px; }
+  dt { font-weight: 600; color: #6b7280; }
+  .job { border-left: 3px solid #3b82f6; padding: 4px 12px; margin-bottom: 12px; }
+  .job b { display: block; } .job ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+  button.del { float: right; background: #fee2e2; color: #b91c1c; border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+</style>
+</head>
+<body>
+<header><h1>Resume Skill Extractor</h1></header>
+<main>
+  <section>
+    <div class="card">
+      <h2>Upload resume</h2>
+      <div id="drop">Drop a PDF here or click to choose<input id="file" type="file" accept="application/pdf" hidden></div>
+      <p id="status" class="muted"></p>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>Saved resumes</h2>
+      <input id="search" type="text" placeholder="Search name, email, company...">
+      <div id="tags"></div>
+      <div id="list"></div>
+    </div>
+  </section>
+  <section class="card" id="detail"><p class="muted">Upload a resume or pick one from the list.</p></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const activeTags = new Set();
+let selectedId = null;
+
+async function upload(file) {
+  $("status").className = "muted";
+  $("status").textContent = `Extracting ${file.name}...`;
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch("/api/resumes", { method: "POST", body });
+  const data = await res.json();
+  if (!res.ok) { $("status").className = "error"; $("status").textContent = data.detail; return; }
+  $("status").textContent = `Saved ${file.name}`;
+  selectedId = data.id;
+  showDetail(data);
+  refresh();
+}
+
+async function refresh() {
+  const params = new URLSearchParams({ q: $("search").value });
+  activeTags.forEach((t) => params.append("skill", t));
+  const [filtered, all] = await Promise.all([
+    fetch(`/api/resumes?${params}`).then((r) => r.json()),
+    fetch("/api/resumes").then((r) => r.json()),
+  ]);
+  const skills = [...new Set(all.flatMap((r) => r.skills))].sort();
+  $("tags").innerHTML = skills.map((s) =>
+    `<span class="tag ${activeTags.has(s) ? "active" : ""}" data-tag="${esc(s)}">${esc(s)}</span>`).join("");
+  $("list").innerHTML = filtered.length ? filtered.map((r) => `
+    <div class="item ${r.id === selectedId ? "sel" : ""}" data-id="${r.id}">
+      <b>${esc(r.name || r.filename)}</b><br><small>${esc(r.skills.slice(0, 5).join(", "))}</small>
+    </div>`).join("") : `<p class="muted">No resumes match.</p>`;
+}
+
+function showDetail(r) {
+  $("detail").innerHTML = `
+    <button class="del" data-del="${r.id}">Delete</button>
+    <h2>${esc(r.name || "Unknown name")}</h2>
+    <dl>
+      <dt>Email</dt><dd>${esc(r.email || "-")}</dd>
+      <dt>Phone</dt><dd>${esc(r.phone || "-")}</dd>
+      <dt>File</dt><dd>${esc(r.filename)} <span class="muted">(${esc(r.uploaded_at)} UTC)</span></dd>
+    </dl>
+    <h2>Skills (${r.skills.length})</h2>
+    <div>${r.skills.map((s) => `<span class="tag">${esc(s)}</span>`).join("") || '<p class="muted">None detected</p>'}</div>
+    <h2 style="margin-top:20px">Work experience</h2>
+    ${r.experience.map((j) => `<div class="job"><b>${esc(j.title)}</b>
+      <span class="muted">${esc(j.period)}</span>
+      <ul>${j.details.map((d) => `<li>${esc(d)}</li>`).join("")}</ul></div>`).join("") || '<p class="muted">None detected</p>'}`;
+}
+
+$("drop").onclick = () => $("file").click();
+$("file").onchange = (e) => e.target.files[0] && upload(e.target.files[0]);
+$("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); e.dataTransfer.files[0] && upload(e.dataTransfer.files[0]); };
+$("search").oninput = refresh;
+$("tags").onclick = (e) => {
+  const t = e.target.dataset.tag; if (!t) return;
+  activeTags.has(t) ? activeTags.delete(t) : activeTags.add(t);
+  refresh();
+};
+$("list").onclick = async (e) => {
+  const item = e.target.closest(".item"); if (!item) return;
+  selectedId = Number(item.dataset.id);
+  showDetail(await fetch(`/api/resumes/${selectedId}`).then((r) => r.json()));
+  refresh();
+};
+$("detail").onclick = async (e) => {
+  const id = e.target.dataset.del; if (!id) return;
+  await fetch(`/api/resumes/${id}`, { method: "DELETE" });
+  selectedId = null;
+  $("detail").innerHTML = '<p class="muted">Resume deleted.</p>';
+  refresh();
+};
+refresh();
+</script>
+</body>
+</html>
