@@ -5,9 +5,9 @@
 | 0:00-0:45 | README diagram | Problem, user (recruiter screening resumes), stack: FastAPI + pypdf + SQLite + one HTML page, all in Docker |
 | 0:45-1:30 | Terminal: `docker compose up --build`, open localhost:8000 | One command launches everything; data persists in a volume |
 | 1:30-3:00 | Upload `samples/jane_doe.pdf`, then the other two; click a tag (Python), type "acme" in search, delete one | Core features: upload, summary view, storage, tag filter, search |
-| 3:00-5:30 | Windsurf: `extractor.py` → `main.py` → `db.py` → `index.html` | Walk the request path; explain each extraction rule; show how Cascade prompts produced each piece |
+| 3:00-5:30 | Windsurf: `main.py` (`parse`) → `llm.py` → `extractor.py` → `db.py` → `index.html` | Walk the request path; LLM first with rule fallback; explain each extraction rule; show how Cascade prompts produced each piece |
 | 5:30-6:30 | `pytest -q`; mention the phone bug fixed (5-digit group "43210" was truncated) | What broke and how tests caught it |
-| 6:30-7:00 | README "Limitations" | What could improve: OCR, LLM fallback, SQL-side filtering |
+| 6:30-7:00 | README "Limitations" | What could improve: OCR, normalising LLM skill names, SQL-side filtering |
 
 ## Suggested Windsurf (Cascade) prompts to build it step by step
 
@@ -17,3 +17,4 @@
 4. "Build a single index.html with vanilla JS: drag-and-drop upload, a summary card, a saved-resume list, clickable skill tag filters and a search box."
 5. "Add a Dockerfile and docker-compose.yml with a volume for the database."
 6. "Write pytest tests using generated sample PDFs."
+7. "Add optional LLM extraction via an OpenAI-compatible API (Groq by default) configured by env vars, falling back to the rule-based extractor when no key is set or the call fails. Show which method parsed each resume."

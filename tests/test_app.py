@@ -22,6 +22,7 @@ def upload(client, name):
 def test_extracts_fields(client):
     r = upload(client, "jane_doe.pdf")
     assert r.status_code == 200
+    assert r.json()["extracted_by"] == "rules"
     data = r.json()
     assert data["name"] == "Jane Doe"
     assert data["email"] == "jane.doe@example.com"
@@ -47,3 +48,37 @@ def test_store_filter_delete(client):
 def test_rejects_non_pdf(client):
     r = client.post("/api/resumes", files={"file": ("x.txt", b"hello", "text/plain")})
     assert r.status_code == 400
+
+
+class FakeResponse:
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        content = '{"name": "Jane Doe", "email": "jane.doe@example.com", "phone": null, ' \
+                  '"skills": ["Python", "Team Leadership", "Python"], ' \
+                  '"experience": [{"title": "Senior Software Engineer, Acme Corp", "period": "Jan 2021 - Present", "details": ["Built APIs"]}]}'
+        return {"choices": [{"message": {"content": content}}]}
+
+
+def test_llm_extraction(client, monkeypatch):
+    from app import llm
+    monkeypatch.setattr(llm, "API_KEY", "test-key")
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: FakeResponse())
+    data = upload(client, "jane_doe.pdf").json()
+    assert data["extracted_by"].startswith("LLM")
+    assert data["skills"] == ["Python", "Team Leadership"]
+    assert client.get("/api/resumes?skill=team leadership").json()[0]["name"] == "Jane Doe"
+
+
+def test_llm_failure_falls_back_to_rules(client, monkeypatch):
+    from app import llm
+
+    def boom(*a, **k):
+        raise llm.httpx.ConnectError("offline")
+
+    monkeypatch.setattr(llm, "API_KEY", "test-key")
+    monkeypatch.setattr(llm.httpx, "post", boom)
+    data = upload(client, "jane_doe.pdf").json()
+    assert data["extracted_by"] == "rules"
+    assert data["name"] == "Jane Doe"

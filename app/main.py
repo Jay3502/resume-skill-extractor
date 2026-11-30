@@ -1,13 +1,26 @@
+import logging
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
-from . import db
+from . import db, llm
 from .extractor import extract, pdf_to_text
 
 app = FastAPI(title="Resume Skill Extractor")
 INDEX = Path(__file__).parent / "static" / "index.html"
+log = logging.getLogger("uvicorn.error")
+
+
+def parse(text: str) -> dict:
+    """Use the LLM when configured; fall back to the rule-based extractor if it is off or fails."""
+    if llm.enabled():
+        try:
+            return {**llm.extract_with_llm(text), "extracted_by": f"LLM ({llm.MODEL})"}
+        except Exception as exc:
+            log.warning("LLM extraction failed, using rules: %s", exc)
+    return {**extract(text), "extracted_by": "rules"}
 
 
 @app.get("/")
@@ -26,7 +39,7 @@ async def upload(file: UploadFile = File(...)):
         raise HTTPException(400, "Could not read this PDF")
     if not text.strip():
         raise HTTPException(422, "No text found (scanned/image PDFs are not supported)")
-    return db.save(file.filename, extract(text))
+    return db.save(file.filename, await run_in_threadpool(parse, text))
 
 
 @app.get("/api/resumes")

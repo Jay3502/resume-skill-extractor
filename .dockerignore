@@ -4,3 +4,4 @@ tests
 samples
 .git
 __pycache__
+.env

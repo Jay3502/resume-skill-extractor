@@ -22,7 +22,7 @@
   .item small { color: #6b7280; }
   .muted { color: #6b7280; font-size: 13px; }
   .error { color: #b91c1c; font-size: 13px; }
-  dl { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; margin: 0 0 16px; }
+  dl { display: grid; grid-template-columns: 100px 1fr; gap: 6px 12px; margin: 0 0 16px; }
   dt { font-weight: 600; color: #6b7280; }
   .job { border-left: 3px solid #3b82f6; padding: 4px 12px; margin-bottom: 12px; }
   .job b { display: block; } .job ul { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
@@ -91,6 +91,7 @@ function showDetail(r) {
       <dt>Email</dt><dd>${esc(r.email || "-")}</dd>
       <dt>Phone</dt><dd>${esc(r.phone || "-")}</dd>
       <dt>File</dt><dd>${esc(r.filename)} <span class="muted">(${esc(r.uploaded_at)} UTC)</span></dd>
+      <dt>Parsed by</dt><dd>${esc(r.extracted_by || "rules")}</dd>
     </dl>
     <h2>Skills (${r.skills.length})</h2>
     <div>${r.skills.map((s) => `<span class="tag">${esc(s)}</span>`).join("") || '<p class="muted">None detected</p>'}</div>
