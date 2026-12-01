@@ -30,6 +30,10 @@ DATE_RANGE_RE = re.compile(
 )
 
 
+BULLET_RE = re.compile(r"^[\s\u2022\u2023\u2043\u2219\u25aa\u25a0\u25cf\u25e6\u00b7*\-–\ue000-\uf8ff\ufffd]+")
+JUNK_RE = re.compile(r"[\ue000-\uf8ff\ufffd]")  # icon-font glyphs pypdf can't map (e.g. Symbol-font bullets)
+
+
 def pdf_to_text(data: bytes) -> str:
     reader = PdfReader(io.BytesIO(data))
     return "\n".join(page.extract_text() or "" for page in reader.pages)
@@ -81,8 +85,9 @@ def extract_skills(text: str):
 
 
 def extract_experience(lines):
-    """Within the Experience section, a line containing a date range starts a new job."""
-    jobs, in_section = [], False
+    """Within the Experience section, a line containing a date range starts a new job.
+    If a job's details use bullets, lines without a bullet are wrapped text and get joined back."""
+    jobs, in_section, bulleted = [], False, False
     for line in lines:
         kind = _header_kind(line)
         if kind:
@@ -92,12 +97,23 @@ def extract_experience(lines):
             continue
         match = DATE_RANGE_RE.search(line)
         if match:
-            title = (line[: match.start()] + line[match.end():]).strip(" |,-–—")
+            title = JUNK_RE.sub("", line[: match.start()] + line[match.end():]).strip(" |,-–—")
             jobs.append({"title": title, "period": f"{match.group(1)} - {match.group(2)}", "details": []})
-        elif jobs:
-            jobs[-1]["details"].append(line.lstrip("•-* ").strip())
+            bulleted = False
+            continue
+        has_bullet = bool(BULLET_RE.match(line))
+        text = JUNK_RE.sub("", BULLET_RE.sub("", line)).strip()
+        if not text:
+            continue
+        if not jobs:
+            jobs.append({"title": text, "period": "", "details": []})
+            continue
+        details = jobs[-1]["details"]
+        if details and bulleted and not has_bullet:
+            details[-1] += text if details[-1].endswith("-") else " " + text
         else:
-            jobs.append({"title": line.strip(), "period": "", "details": []})
+            details.append(text)
+            bulleted = bulleted or has_bullet
     return jobs
 
 

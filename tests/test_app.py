@@ -90,3 +90,22 @@ def test_name_skips_label_lines_and_falls_back_to_email():
     assert extract(text)["name"] == "Jayant Tatineni"
     assert extract("Jane Doe\njane@example.com\n")["name"] == "Jane Doe"
     assert extract("Summary\nBuilt things, shipped stuff\njdoe@example.com\n")["name"] is None
+
+
+def test_experience_strips_glyphs_and_joins_wrapped_lines():
+    from app.extractor import extract
+    text = (
+        "Experience\n"
+        "Machine Learning Engineer – Quantiphi Analytics Aug 2024 - Present\n"
+        "\uf0b7 Built document pipelines using RAG, enabling high-\n"
+        "accuracy information extraction across varied\n"
+        "insurance policy formats.\n"
+        "\uf0b7 Deployed models on GCP\n"
+        "Education\n"
+    )
+    job = extract(text)["experience"][0]
+    assert job["title"] == "Machine Learning Engineer – Quantiphi Analytics"
+    assert job["details"] == [
+        "Built document pipelines using RAG, enabling high-accuracy information extraction across varied insurance policy formats.",
+        "Deployed models on GCP",
+    ]
