@@ -6,7 +6,7 @@ import httpx
 
 API_KEY = os.environ.get("LLM_API_KEY", "")
 BASE_URL = os.environ.get("LLM_BASE_URL", "https://api.groq.com/openai/v1")
-MODEL = os.environ.get("LLM_MODEL", "llama-3.3-70b-versatile")
+MODEL = os.environ.get("LLM_MODEL", "qwen/qwen3.8-27b")
 
 PROMPT = """Extract structured data from this resume. Reply with JSON only, using exactly these keys:
 {"name": string|null, "email": string|null, "phone": string|null,
