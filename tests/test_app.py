@@ -82,3 +82,11 @@ def test_llm_failure_falls_back_to_rules(client, monkeypatch):
     data = upload(client, "jane_doe.pdf").json()
     assert data["extracted_by"] == "rules"
     assert data["name"] == "Jane Doe"
+
+
+def test_name_skips_label_lines_and_falls_back_to_email():
+    from app.extractor import extract
+    text = "Languages: Python, C++\njayant.tatineni@gmail.com | +91 7827822988\nExperience\n"
+    assert extract(text)["name"] == "Jayant Tatineni"
+    assert extract("Jane Doe\njane@example.com\n")["name"] == "Jane Doe"
+    assert extract("Summary\nBuilt things, shipped stuff\njdoe@example.com\n")["name"] is None

@@ -51,14 +51,24 @@ def find_phone(text: str):
     return None
 
 
-def extract_name(lines):
+NAME_WORD_RE = re.compile(r"[A-Za-z][A-Za-z.'-]*")
+
+
+def name_from_email(email):
+    """jayant.tatineni@x.com -> Jayant Tatineni (only when the local part has 2+ words)."""
+    parts = [p for p in re.split(r"[._-]+", re.sub(r"\d", "", email.split("@")[0])) if p]
+    return " ".join(p.capitalize() for p in parts) if len(parts) >= 2 else None
+
+
+def extract_name(lines, email=None):
+    """First short line near the top made only of name-like words; else derive it from the email."""
     for line in lines[:5]:
-        if EMAIL_RE.search(line) or find_phone(line) or _header_kind(line):
+        if _header_kind(line) or any(c in line for c in ":,|@") or any(c.isdigit() for c in line):
             continue
         words = line.split()
-        if 1 < len(words) <= 4 and all(w[0].isalpha() for w in words):
+        if 1 < len(words) <= 4 and all(NAME_WORD_RE.fullmatch(w) for w in words):
             return line.strip()
-    return None
+    return name_from_email(email) if email else None
 
 
 def extract_skills(text: str):
@@ -94,9 +104,10 @@ def extract_experience(lines):
 def extract(text: str) -> dict:
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     email = EMAIL_RE.search(text)
+    email = email.group(0) if email else None
     return {
-        "name": extract_name(lines),
-        "email": email.group(0) if email else None,
+        "name": extract_name(lines, email),
+        "email": email,
         "phone": find_phone(text),
         "skills": extract_skills(text),
         "experience": extract_experience(lines),

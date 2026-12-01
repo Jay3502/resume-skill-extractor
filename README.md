@@ -60,7 +60,7 @@ Interactive docs: http://localhost:8000/docs
 - Scanned (image-only) PDFs return a clear error; OCR (e.g. Tesseract) would fix this.
 - Rule mode: skills only match the built-in vocabulary in `extractor.py`; unknown skills are missed.
 - LLM mode: needs a network/API key, is slower (a few seconds per resume), and its skill names can vary ("JS" vs "JavaScript"), which fragments the tag filter. Normalising names against the vocabulary would help.
-- Name detection assumes the name is near the top; experience parsing needs an "Experience" heading and date ranges like `Jan 2021 - Present`.
+- Name detection assumes the name is near the top (lines with ":", ",", digits or contact info are skipped; falls back to the email, e.g. `jayant.tatineni@` → "Jayant Tatineni"); experience parsing needs an "Experience" heading and date ranges like `Jan 2021 - Present`.
 - Unusual multi-column layouts can scramble text order (the LLM copes better than the rules).
 - Tag filtering loads all rows; for thousands of resumes, move filtering into SQL (e.g. a skills join table).
 
