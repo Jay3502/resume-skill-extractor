@@ -11,12 +11,19 @@ docker compose up --build
 
 ### Optional: LLM extraction
 
+Create a `.env` file next to `docker-compose.yml` (it is git-ignored, so your key stays local):
+
 ```bash
-# put your key in LLM_API_KEY in .env (free key: https://console.groq.com/keys)
-docker compose up --build
+LLM_API_KEY=your-key            # free key: https://console.groq.com/keys
+LLM_BASE_URL=https://api.groq.com/openai/v1
+LLM_MODEL=llama-3.3-70b-versatile
+# OpenAI: LLM_BASE_URL=https://api.openai.com/v1  LLM_MODEL=gpt-4o-mini
+# Ollama: LLM_BASE_URL=http://host.docker.internal:11434/v1  LLM_MODEL=llama3.1  LLM_API_KEY=ollama
 ```
 
-With a key set, an LLM (Groq `llama-3.3-70b-versatile` by default; any OpenAI-compatible API works, see `.env`) extracts the fields and finds skills outside the built-in list. With no key, or if the call fails, the rule-based extractor is used. The summary view shows which one parsed each resume ("Parsed by").
+Then run `docker compose up --build`.
+
+With a key set, an LLM (Groq `llama-3.3-70b-versatile` by default; any OpenAI-compatible API works) extracts the fields and finds skills outside the built-in list. With no key, or if the call fails, the rule-based extractor is used. The summary view shows which one parsed each resume ("Parsed by").
 
 Data lives in the `resume-data` Docker volume, so it survives container restarts. Demo PDFs are in `samples/`.
 
